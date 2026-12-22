@@ -103,6 +103,9 @@
       input, select { width: 100%; min-width: 0; min-height: 48px; padding: .5rem .75rem; border: 1px solid #718096; border-radius: 8px; background: #fff; color: var(--ink); font-size: 1rem; }
       input::placeholder { color: var(--text); }
       .form-note { color: #dce3ed; text-align: center; }
+      .form-note:empty { display: none; }
+      .form-note a { text-decoration: underline; text-underline-offset: .2em; }
+      .button:disabled { opacity: .6; cursor: progress; }
       .success { align-content: center; justify-items: start; min-height: 310px; }
       .success a, .text-button { text-decoration: underline; text-underline-offset: .2em; }
       .text-button { min-height: 44px; border: 0; padding: 0; background: transparent; color: inherit; font-weight: 700; }
@@ -239,13 +242,15 @@
               <label>Телефон<input name="phone" type="tel" autocomplete="tel" placeholder="+380" required></label>
               <label>Кількість магазинів<select name="stores" required><option value="" selected disabled>Оберіть кількість</option><option>1</option><option>2–10</option><option>10+</option></select></label>
               <button class="button primary" type="submit">Залишити заявку <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              <input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" hidden>
+              <p class="form-note" id="lead-status" role="status"></p>
             </form>
             <div class="success" id="lead-success" role="status" tabindex="-1" hidden>
-              <h3>Дякуємо! Форму заповнено</h3>
-              <p>Це демонстраційна форма: дані не надіслано. Щоб зв’язатися з нами, напишіть на <a href="mailto:info@retaima.com">info@retaima.com</a>.</p>
-              <button class="text-button" id="lead-reset" type="button">Заповнити ще раз</button>
+              <h3>Дякуємо! Заявку надіслано</h3>
+              <p>Ми зв’яжемося з вами за вказаним номером. Якщо маєте запитання, напишіть на <a href="mailto:info@retaima.com">info@retaima.com</a>.</p>
+              <button class="text-button" id="lead-reset" type="button">Надіслати ще одну заявку</button>
             </div>
-            <noscript><p>Демонстраційна форма потребує JavaScript. Ви можете написати на <a href="mailto:info@retaima.com">info@retaima.com</a>.</p></noscript>
+            <noscript><p>Для форми потрібен JavaScript. Ви можете написати нам на <a href="mailto:info@retaima.com">info@retaima.com</a>.</p></noscript>
           </div>
         </div>
       </section>
@@ -288,18 +293,38 @@
         if (event.matches) setMenu(false);
       });
 
+      const LEAD_URL = 'https://script.google.com/macros/s/AKfycbwbH1oMKXyzo5wnNsyzgSMjtjXma1vsvjDm2I3ZeCdYE4wq1UB8VldcUy8JKwMJkrVm/exec';
       const form = document.getElementById('lead-form');
+      const leadStatus = document.getElementById('lead-status');
+      const submitButton = form.querySelector('button[type="submit"]');
       const success = document.getElementById('lead-success');
       const nameField = form.elements.namedItem('name');
       const phoneField = form.elements.namedItem('phone');
       form.addEventListener('input', event => event.target.setCustomValidity(''));
-      form.addEventListener('submit', event => {
+      form.addEventListener('submit', async event => {
         event.preventDefault();
         const phone = phoneField.value.trim();
         const digits = phone.replace(/\D/g, '').length;
         nameField.setCustomValidity(nameField.value.trim() ? '' : 'Вкажіть своє ім’я.');
         phoneField.setCustomValidity(digits >= 9 && digits <= 15 && /^\+?[\d\s()-]+$/.test(phone) ? '' : 'Вкажіть дійсний номер телефону.');
         if (!form.reportValidity()) return;
+        submitButton.disabled = true;
+        leadStatus.textContent = 'Надсилаємо…';
+        try {
+          const response = await fetch(LEAD_URL, {
+            method: 'POST',
+            body: new URLSearchParams(new FormData(form)),
+            signal: AbortSignal.timeout(30000)
+          });
+          const result = await response.json();
+          if (!result.ok) throw new Error('Lead was not accepted');
+        } catch (error) {
+          leadStatus.innerHTML = 'Не вдалося надіслати заявку. Спробуйте ще раз або напишіть на <a href="mailto:info@retaima.com">info@retaima.com</a>.';
+          return;
+        } finally {
+          submitButton.disabled = false;
+        }
+        leadStatus.textContent = '';
         form.reset();
         form.hidden = true;
         success.hidden = false;
