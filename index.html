@@ -305,8 +305,8 @@
         event.preventDefault();
         const phone = phoneField.value.trim();
         const digits = phone.replace(/\D/g, '').length;
-        nameField.setCustomValidity(nameField.value.trim() ? '' : 'Вкажіть своє ім’я.');
-        phoneField.setCustomValidity(digits >= 9 && digits <= 15 && /^\+?[\d\s()-]+$/.test(phone) ? '' : 'Вкажіть дійсний номер телефону.');
+        nameField.setCustomValidity(/^[\p{L}\p{M}'’ʼ\- ]{2,60}$/u.test(nameField.value.trim()) ? '' : 'Вкажіть ім’я літерами, від 2 до 60 символів, без цифр і посилань.');
+        phoneField.setCustomValidity(digits >= 9 && digits <= 15 && /^\+?[\d ()\-]{9,25}$/.test(phone) ? '' : 'Вкажіть дійсний номер телефону.');
         if (!form.reportValidity()) return;
         submitButton.disabled = true;
         leadStatus.textContent = 'Надсилаємо…';
